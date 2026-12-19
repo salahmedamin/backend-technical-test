@@ -105,20 +105,26 @@ func TestVersions_CreateAd(t *testing.T) {
 }
 
 func TestVersions_ImportAds(t *testing.T) {
-	var received []usecase.CreateAdRequest
-	usecases := Usecases{CreateAd: func(_ context.Context, req usecase.CreateAdRequest) (domain.AdID, error) {
-		received = append(received, req)
-		return domain.AdID(len(received)), nil
+	var received usecase.ImportAdsRequest
+	usecases := Usecases{ImportAds: func(_ context.Context, req usecase.ImportAdsRequest) ([]domain.AdID, error) {
+		received = req
+		return []domain.AdID{1, 2}, nil
 	}}
 
-	rec := request(usecases, http.MethodPost, "/v2/ads/import", `{"ads":[{"title":"bike","price":19.99,"photo_url":"p"},{"title":"car","price":2000,"photo_url":"q"}]}`)
+	for path, body := range map[string]string{
+		"/ads/import":    `{"ads":[{"title":"bike","price_cents":1999,"photo_url":"p"},{"title":"car","price_cents":200000,"photo_url":"q"}]}`,
+		"/v2/ads/import": `{"ads":[{"title":"bike","price":19.99,"photo_url":"p"},{"title":"car","price":2000,"photo_url":"q"}]}`,
+	} {
+		received = usecase.ImportAdsRequest{}
+		rec := request(usecases, http.MethodPost, path, body)
 
-	assert.Equal(t, http.StatusCreated, rec.Code)
-	assert.Equal(t, "{\"ids\":[1,2]}\n", rec.Body.String())
-	assert.Equal(t, []usecase.CreateAdRequest{
-		{Title: "bike", PriceCents: 1999, PhotoURL: "p", OwnerID: "user-1"},
-		{Title: "car", PriceCents: 200000, PhotoURL: "q", OwnerID: "user-1"},
-	}, received)
+		assert.Equal(t, http.StatusCreated, rec.Code, path)
+		assert.Equal(t, "{\"ids\":[1,2]}\n", rec.Body.String(), path)
+		assert.Equal(t, usecase.ImportAdsRequest{OwnerID: "user-1", Ads: []usecase.ImportedAd{
+			{Title: "bike", PriceCents: 1999, PhotoURL: "p"},
+			{Title: "car", PriceCents: 200000, PhotoURL: "q"},
+		}}, received, path)
+	}
 }
 
 func TestVersions_DeleteAd(t *testing.T) {

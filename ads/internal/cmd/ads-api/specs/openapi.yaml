@@ -153,6 +153,47 @@ paths:
         "500":
           description: Unexpected server error.
 
+  /ads/import:
+    post:
+      summary: Import several ads
+      description: All the ads are created, or none of them.
+      operationId: importAds
+      deprecated: true
+      tags: [ads]
+      security:
+        - userID: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: |
+            Unique identifier of the import, chosen by the client. When an import is sent again with the same key,
+            its ads are not created twice: the response contains the identifiers returned the first time.
+          schema:
+            type: string
+            maxLength: 255
+          example: 6f1d2c1e-8f0e-4a52-9a57-0d8f3f8f7c11
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportAdsBody"
+      responses:
+        "201":
+          description: Ads created. The body contains the generated identifiers, in the order of the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportAdsResponse"
+        "400":
+          description: Malformed or unknown request body field, or idempotency key too long.
+        "401":
+          description: Missing Authorization header.
+        "422":
+          description: The idempotency key was already used to import different ads.
+        "500":
+          description: Unexpected server error. No ad was created.
+
   /v2/ads:
     get:
       summary: List ads
@@ -278,6 +319,46 @@ paths:
           description: No ad exists with this ID.
         "500":
           description: Unexpected server error.
+
+  /v2/ads/import:
+    post:
+      summary: Import several ads
+      description: All the ads are created, or none of them.
+      operationId: importAdsV2
+      tags: [ads]
+      security:
+        - userID: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: |
+            Unique identifier of the import, chosen by the client. When an import is sent again with the same key,
+            its ads are not created twice: the response contains the identifiers returned the first time.
+          schema:
+            type: string
+            maxLength: 255
+          example: 6f1d2c1e-8f0e-4a52-9a57-0d8f3f8f7c11
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportAdsBodyV2"
+      responses:
+        "201":
+          description: Ads created. The body contains the generated identifiers, in the order of the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportAdsResponse"
+        "400":
+          description: Malformed or unknown request body field, or idempotency key too long.
+        "401":
+          description: Missing Authorization header.
+        "422":
+          description: The idempotency key was already used to import different ads.
+        "500":
+          description: Unexpected server error. No ad was created.
 
 components:
   securitySchemes:
@@ -421,3 +502,32 @@ components:
         photo_url:
           type: string
           example: https://example.com/bike.jpg
+
+    ImportAdsBody:
+      type: object
+      required: [ads]
+      properties:
+        ads:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAdBody"
+
+    ImportAdsBodyV2:
+      type: object
+      required: [ads]
+      properties:
+        ads:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAdBodyV2"
+
+    ImportAdsResponse:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          example: [42, 43]

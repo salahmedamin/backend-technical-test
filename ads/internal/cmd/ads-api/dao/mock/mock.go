@@ -68,6 +68,27 @@ func (m *Mock) Begin(ctx context.Context) (adsdao.Tx, error) {
 	return m, nil
 }
 
+// ClaimImport returns the result and the error set on the mock.
+func (m *Mock) ClaimImport(ctx context.Context, key adsdao.ImportKey, fingerprint string) (bool, error) {
+	args := m.Called(ctx, key, fingerprint)
+
+	return args.Bool(0), args.Error(1)
+}
+
+// GetImport returns the import and the error set on the mock.
+func (m *Mock) GetImport(ctx context.Context, key adsdao.ImportKey) (adsdao.Import, error) {
+	args := m.Called(ctx, key)
+
+	found, _ := args.Get(0).(adsdao.Import)
+
+	return found, args.Error(1)
+}
+
+// SaveImportedAds returns the error set on the mock.
+func (m *Mock) SaveImportedAds(ctx context.Context, key adsdao.ImportKey, adIDs []domain.AdID) error {
+	return m.Called(ctx, key, adIDs).Error(0)
+}
+
 // Commit returns the error set on the mock.
 func (m *Mock) Commit() error {
 	return m.Called().Error(0)

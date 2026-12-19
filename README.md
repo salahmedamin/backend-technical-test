@@ -27,6 +27,8 @@ docker compose up -d
 
 This starts PostgreSQL with the schema and seed data already applied, the `ads` api, and the `users` api it reads nicknames from.
 
+The schema is only applied to a new database. After pulling a new migration, recreate it (this deletes its data) with `docker compose down -v`.
+
 ## Model
 
 There are 2 entities in this sample:
@@ -92,6 +94,20 @@ Simultaneous reads of a user that is not in memory share a single call to the us
 
 The cache only knows the `UserClient` interface of `users/pkg`. If more services needed user data, or ads had to show nicknames during long outages of the user service, it could be replaced by a local copy of the users kept up to date by events from the user service, without changing the usecase.
 
+### Bulk import
+
+An import creates all of its ads, or none of them: after an error, it can safely be sent again.
+
+A client may also never receive the response of an import that succeeded. To make retries safe in that case too, send a unique `Idempotency-Key` header with each import, and the same one when retrying: the ads are not created again, and the original response is returned. Without this header, sending an import twice creates its ads twice.
+
+```bash
+curl -s -X POST http://localhost:8080/v2/ads/import \
+  -H 'Authorization: 00000000-0000-0000-0000-000000000001' \
+  -H 'Idempotency-Key: 6f1d2c1e-8f0e-4a52-9a57-0d8f3f8f7c11' \
+  -H 'Content-Type: application/json' \
+  -d '{"ads":[{"title":"Mountain bike","price":120.00,"photo_url":"https://example.com/photos/bike.jpg"}]}'
+```
+
 ## Authentication
 
 To pass authentication information to a call, simply add the `Authorization` header with the user ID in plain text.
@@ -108,4 +124,10 @@ To launch all the tests:
 
 ```shell
 go test ./...
+```
+
+Some tests check how parallel requests behave on a real database. They are skipped by default, and run against the Docker Compose one with:
+
+```shell
+TEST_DATABASE_URL='postgres://ads:ads@localhost:5432/ads?sslmode=disable' go test ./...
 ```
