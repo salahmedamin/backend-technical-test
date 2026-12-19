@@ -41,10 +41,10 @@ func TestHandlerDeleteAd(t *testing.T) {
 				rec := serve(func(_ context.Context, req usecase.DeleteAdRequest) error {
 					received = req
 					return tc.err
-				}, "/ads/42", "user-1")
+				}, "/ads/42", testUserID)
 
 				assert.Equal(t, tc.want, rec.Code)
-				assert.Equal(t, usecase.DeleteAdRequest{AdID: 42, UserID: "user-1"}, received)
+				assert.Equal(t, usecase.DeleteAdRequest{AdID: 42, UserID: testUserID}, received)
 			})
 		}
 	})
@@ -59,6 +59,6 @@ func TestHandlerDeleteAd(t *testing.T) {
 	})
 
 	t.Run("returns 400 when adID is not a number", func(t *testing.T) {
-		assert.Equal(t, http.StatusBadRequest, serve(notCalled, "/ads/abc", "user-1").Code)
+		assert.Equal(t, http.StatusBadRequest, serve(notCalled, "/ads/abc", testUserID).Code)
 	})
 }

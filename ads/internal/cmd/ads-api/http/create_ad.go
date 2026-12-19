@@ -2,8 +2,12 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
+	"math"
 	"net/http"
+	"strconv"
 
+	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
 )
@@ -73,12 +77,28 @@ func createAdHandler[B adBody](createAd usecase.CreateAdFunc) http.HandlerFunc {
 			OwnerID:    middleware.UserIDFromRequest(r),
 		})
 		if err != nil {
-			rw.WriteHeader(http.StatusInternalServerError)
+			writeCreateAdError(rw, err)
 			return
 		}
 
 		rw.Header().Set("Content-Type", "application/json")
 		rw.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(rw).Encode(createAdResponse{ID: int64(adID)})
+	}
+}
+
+func writeCreateAdError(rw http.ResponseWriter, err error) {
+	var quotaErr usecase.QuotaExceededError
+
+	switch {
+	case errors.As(err, &quotaErr):
+		seconds := max(1, int(math.Ceil(quotaErr.RetryAfter.Seconds())))
+		rw.Header().Set("Retry-After", strconv.Itoa(seconds))
+		rw.WriteHeader(http.StatusTooManyRequests)
+	case errors.Is(err, adsdao.ErrBusy):
+		rw.Header().Set("Retry-After", "1")
+		rw.WriteHeader(http.StatusServiceUnavailable)
+	default:
+		rw.WriteHeader(http.StatusInternalServerError)
 	}
 }

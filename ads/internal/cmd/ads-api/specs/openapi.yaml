@@ -91,9 +91,18 @@ paths:
         "400":
           description: Malformed or unknown request body field.
         "401":
-          description: Missing Authorization header.
+          description: Missing or invalid Authorization header.
+        "429":
+          description: The user already created 5 ads in the last 24 hours.
+          headers:
+            Retry-After:
+              description: Seconds to wait before another ad can be created.
+              schema:
+                type: integer
         "500":
           description: Unexpected server error.
+        "503":
+          description: Too many simultaneous creations for this user. Retry after the delay of the Retry-After header.
 
   /ads/{adID}:
     get:
@@ -145,7 +154,7 @@ paths:
         "400":
           description: adID is not a valid integer.
         "401":
-          description: Missing Authorization header.
+          description: Missing or invalid Authorization header.
         "403":
           description: The ad was published by another user.
         "404":
@@ -188,7 +197,7 @@ paths:
         "400":
           description: Malformed or unknown request body field, or idempotency key too long.
         "401":
-          description: Missing Authorization header.
+          description: Missing or invalid Authorization header.
         "422":
           description: The idempotency key was already used to import different ads.
         "500":
@@ -260,9 +269,18 @@ paths:
         "400":
           description: Malformed or unknown request body field.
         "401":
-          description: Missing Authorization header.
+          description: Missing or invalid Authorization header.
+        "429":
+          description: The user already created 5 ads in the last 24 hours.
+          headers:
+            Retry-After:
+              description: Seconds to wait before another ad can be created.
+              schema:
+                type: integer
         "500":
           description: Unexpected server error.
+        "503":
+          description: Too many simultaneous creations for this user. Retry after the delay of the Retry-After header.
 
   /v2/ads/{adID}:
     get:
@@ -312,7 +330,7 @@ paths:
         "400":
           description: adID is not a valid integer.
         "401":
-          description: Missing Authorization header.
+          description: Missing or invalid Authorization header.
         "403":
           description: The ad was published by another user.
         "404":
@@ -354,7 +372,7 @@ paths:
         "400":
           description: Malformed or unknown request body field, or idempotency key too long.
         "401":
-          description: Missing Authorization header.
+          description: Missing or invalid Authorization header.
         "422":
           description: The idempotency key was already used to import different ads.
         "500":

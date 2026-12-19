@@ -20,17 +20,20 @@ type Config struct {
 	UserCacheSize int
 	// UserCacheTTL is how long a nickname is kept in memory before the identity service is asked again.
 	UserCacheTTL time.Duration
+	// QuotaCountDeletedAds tells whether a deleted ad still counts in the publication quota of its owner.
+	QuotaCountDeletedAds bool
 }
 
 // Load reads the configuration from the environment.
 func Load() Config {
 	return Config{
-		HTTPAddr:        text("HTTP_ADDR", ":8080"),
-		DatabaseURL:     text("DATABASE_URL", "postgres://ads:ads@localhost:5432/ads?sslmode=disable"),
-		IdentityURL:     text("IDENTITY_URL", "http://localhost:8081"),
-		IdentityTimeout: duration("IDENTITY_TIMEOUT", 500*time.Millisecond),
-		UserCacheSize:   integer("USER_CACHE_SIZE", 1000),
-		UserCacheTTL:    duration("USER_CACHE_TTL", 5*time.Minute),
+		HTTPAddr:             text("HTTP_ADDR", ":8080"),
+		DatabaseURL:          text("DATABASE_URL", "postgres://ads:ads@localhost:5432/ads?sslmode=disable"),
+		IdentityURL:          text("IDENTITY_URL", "http://localhost:8081"),
+		IdentityTimeout:      duration("IDENTITY_TIMEOUT", 500*time.Millisecond),
+		UserCacheSize:        integer("USER_CACHE_SIZE", 1000),
+		UserCacheTTL:         duration("USER_CACHE_TTL", 5*time.Minute),
+		QuotaCountDeletedAds: boolean("QUOTA_COUNT_DELETED_ADS", true),
 	}
 }
 
@@ -44,6 +47,15 @@ func text(name, fallback string) string {
 
 func duration(name string, fallback time.Duration) time.Duration {
 	value, err := time.ParseDuration(os.Getenv(name))
+	if err != nil {
+		return fallback
+	}
+
+	return value
+}
+
+func boolean(name string, fallback bool) bool {
+	value, err := strconv.ParseBool(os.Getenv(name))
 	if err != nil {
 		return fallback
 	}

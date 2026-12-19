@@ -3,6 +3,7 @@ package mock
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/mock"
 	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
@@ -87,6 +88,25 @@ func (m *Mock) GetImport(ctx context.Context, key adsdao.ImportKey) (adsdao.Impo
 // SaveImportedAds returns the error set on the mock.
 func (m *Mock) SaveImportedAds(ctx context.Context, key adsdao.ImportKey, adIDs []domain.AdID) error {
 	return m.Called(ctx, key, adIDs).Error(0)
+}
+
+// LockPublications returns the error set on the mock.
+func (m *Mock) LockPublications(ctx context.Context, userID domain.UserID) error {
+	return m.Called(ctx, userID).Error(0)
+}
+
+// ListPublications returns the publications and the error set on the mock.
+func (m *Mock) ListPublications(ctx context.Context, req adsdao.ListPublicationsRequest) ([]time.Time, error) {
+	args := m.Called(ctx, req)
+
+	publications, _ := args.Get(0).([]time.Time)
+
+	return publications, args.Error(1)
+}
+
+// RecordPublication returns the error set on the mock.
+func (m *Mock) RecordPublication(ctx context.Context, userID domain.UserID, adID domain.AdID) error {
+	return m.Called(ctx, userID, adID).Error(0)
 }
 
 // Commit returns the error set on the mock.

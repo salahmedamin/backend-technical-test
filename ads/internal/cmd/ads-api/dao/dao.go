@@ -2,6 +2,7 @@ package dao
 
 import (
 	"context"
+	"time"
 
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 )
@@ -34,6 +35,12 @@ type Tx interface {
 	GetImport(ctx context.Context, key ImportKey) (Import, error)
 	// SaveImportedAds stores the ads created by the import that claimed the key.
 	SaveImportedAds(ctx context.Context, key ImportKey, adIDs []domain.AdID) error
+	// LockPublications makes other transactions publishing ads for the same user wait until this one ends. It fails with ErrBusy when the wait is too long.
+	LockPublications(ctx context.Context, userID domain.UserID) error
+	// ListPublications returns when the user published their latest ads, most recent first. Imported ads are not publications.
+	ListPublications(ctx context.Context, req ListPublicationsRequest) ([]time.Time, error)
+	// RecordPublication records that the user published an ad.
+	RecordPublication(ctx context.Context, userID domain.UserID, adID domain.AdID) error
 	// Commit applies every change made through the transaction.
 	Commit() error
 	// Rollback discards every change made through the transaction. Calling it on an already committed transaction does nothing, so `defer func() { _ = tx.Rollback() }()` is a safe guard.
@@ -69,7 +76,19 @@ type Import struct {
 	AdIDs       []domain.AdID
 }
 
+// ListPublicationsRequest describes which publications to return.
+type ListPublicationsRequest struct {
+	UserID domain.UserID
+	// Window is how far to look back.
+	Window time.Duration
+	// IncludeDeleted also returns the publications whose ad was deleted since.
+	IncludeDeleted bool
+	Limit          int
+}
+
 const (
+	// ErrBusy is returned when too many transactions are waiting for the same resource.
+	ErrBusy sentinelError = "resource busy"
 	// ErrNotFound is returned when no ad matches the requested identifier.
 	ErrNotFound sentinelError = "ad not found"
 	// ErrUnknownOwner is returned when an ad references a user that does not exist.

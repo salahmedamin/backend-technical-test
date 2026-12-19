@@ -7,6 +7,19 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestLoad_QuotaCountDeletedAds(t *testing.T) {
+	for value, want := range map[string]bool{
+		"":        true,
+		"true":    true,
+		"false":   false,
+		"0":       false,
+		"invalid": true,
+	} {
+		t.Setenv("QUOTA_COUNT_DELETED_ADS", value)
+		assert.Equal(t, want, Load().QuotaCountDeletedAds, "value %q", value)
+	}
+}
+
 func TestLoad_UserCache(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		cfg := Load()

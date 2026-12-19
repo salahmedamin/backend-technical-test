@@ -94,6 +94,19 @@ Simultaneous reads of a user that is not in memory share a single call to the us
 
 The cache only knows the `UserClient` interface of `users/pkg`. If more services needed user data, or ads had to show nicknames during long outages of the user service, it could be replaced by a local copy of the users kept up to date by events from the user service, without changing the usecase.
 
+### Publication quota
+
+A user can create at most 5 ads per rolling 24 hours, v1 and v2 combined. Beyond that, the API answers `429 Too Many Requests` with a `Retry-After` header. Bulk imports are neither limited by this quota nor counted in it.
+
+`QUOTA_COUNT_DELETED_ADS` tells whether deleted ads count:
+
+| Value            | Behavior                                                                                              |
+|------------------|-------------------------------------------------------------------------------------------------------|
+| `true` (default) | Every ad created in the last 24 hours counts, even if it was deleted since.                           |
+| `false`          | Only ads that still exist count: deleting one allows another one to be published in its place.        |
+
+Both modes rely on the same data, so the value can be changed at any time with a restart. Ads created before this feature was released do not count.
+
 ### Bulk import
 
 An import creates all of its ads, or none of them: after an error, it can safely be sent again.
@@ -112,7 +125,7 @@ curl -s -X POST http://localhost:8080/v2/ads/import \
 
 To pass authentication information to a call, simply add the `Authorization` header with the user ID in plain text.
 
-It will be extracted by the service.
+It will be extracted by the service. A missing header, or a value that is not a UUID, is answered with a `401 Unauthorized`.
 
 ```
 Authorization: 00000000-0000-0000-0000-000000000001

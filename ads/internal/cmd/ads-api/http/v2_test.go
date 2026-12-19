@@ -13,10 +13,12 @@ import (
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
 )
 
+const testUserID = "00000000-0000-0000-0000-000000000042"
+
 // request sends an authenticated request through the real router.
 func request(usecases Usecases, method, path, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	req.Header.Set("Authorization", "user-1")
+	req.Header.Set("Authorization", testUserID)
 
 	rec := httptest.NewRecorder()
 	NewRouter(usecases).ServeHTTP(rec, req)
@@ -95,7 +97,7 @@ func TestVersions_CreateAd(t *testing.T) {
 
 		assert.Equal(t, http.StatusCreated, rec.Code, path)
 		assert.Equal(t, "{\"id\":7}\n", rec.Body.String(), path)
-		assert.Equal(t, usecase.CreateAdRequest{Title: "bike", PriceCents: 1999, PhotoURL: "p", OwnerID: "user-1"}, received, path)
+		assert.Equal(t, usecase.CreateAdRequest{Title: "bike", PriceCents: 1999, PhotoURL: "p", OwnerID: testUserID}, received, path)
 	}
 
 	t.Run("each version rejects the price field of the other", func(t *testing.T) {
@@ -120,7 +122,7 @@ func TestVersions_ImportAds(t *testing.T) {
 
 		assert.Equal(t, http.StatusCreated, rec.Code, path)
 		assert.Equal(t, "{\"ids\":[1,2]}\n", rec.Body.String(), path)
-		assert.Equal(t, usecase.ImportAdsRequest{OwnerID: "user-1", Ads: []usecase.ImportedAd{
+		assert.Equal(t, usecase.ImportAdsRequest{OwnerID: testUserID, Ads: []usecase.ImportedAd{
 			{Title: "bike", PriceCents: 1999, PhotoURL: "p"},
 			{Title: "car", PriceCents: 200000, PhotoURL: "q"},
 		}}, received, path)

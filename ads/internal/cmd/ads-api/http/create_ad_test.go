@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
@@ -52,7 +55,7 @@ func TestHandlerCreateAd(t *testing.T) {
 		})
 		defer srv.Close()
 
-		resp := postJSON(t, srv.URL+"/ads", validBody, "user-1")
+		resp := postJSON(t, srv.URL+"/ads", validBody, testUserID)
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusCreated, resp.StatusCode)
@@ -71,11 +74,11 @@ func TestHandlerCreateAd(t *testing.T) {
 		})
 		defer srv.Close()
 
-		resp := postJSON(t, srv.URL+"/ads", validBody, "user-42")
+		resp := postJSON(t, srv.URL+"/ads", validBody, testUserID)
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusCreated, resp.StatusCode)
-		assert.Equal(t, domain.UserID("user-42"), received.OwnerID)
+		assert.Equal(t, domain.UserID(testUserID), received.OwnerID)
 		assert.Equal(t, "mountain bike", received.Title)
 		assert.Equal(t, int64(15000), received.PriceCents)
 		assert.Equal(t, "https://example.com/bike.jpg", received.PhotoURL)
@@ -104,7 +107,7 @@ func TestHandlerCreateAd(t *testing.T) {
 		req, err := http.NewRequest(http.MethodPost, srv.URL+"/ads", bytes.NewBufferString("not json"))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "user-1")
+		req.Header.Set("Authorization", testUserID)
 
 		resp, err := http.DefaultClient.Do(req)
 		require.NoError(t, err)
@@ -119,9 +122,32 @@ func TestHandlerCreateAd(t *testing.T) {
 		})
 		defer srv.Close()
 
-		resp := postJSON(t, srv.URL+"/ads", validBody, "user-1")
+		resp := postJSON(t, srv.URL+"/ads", validBody, testUserID)
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusInternalServerError, resp.StatusCode)
 	})
+}
+
+func TestHandlerCreateAd_Refused(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err        error
+		status     int
+		retryAfter string
+	}{
+		"quota exceeded":         {usecase.QuotaExceededError{RetryAfter: 90*time.Minute + time.Millisecond}, http.StatusTooManyRequests, "5401"},
+		"quota about to be free": {usecase.QuotaExceededError{RetryAfter: -time.Second}, http.StatusTooManyRequests, "1"},
+		"too many requests":      {fmt.Errorf("wrapped: %w", adsdao.ErrBusy), http.StatusServiceUnavailable, "1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			usecases := Usecases{CreateAd: func(context.Context, usecase.CreateAdRequest) (domain.AdID, error) { return 0, tc.err }}
+
+			for _, path := range []string{"/ads", "/v2/ads"} {
+				rec := request(usecases, http.MethodPost, path, `{"title":"bike"}`)
+
+				assert.Equal(t, tc.status, rec.Code, path)
+				assert.Equal(t, tc.retryAfter, rec.Header().Get("Retry-After"), path)
+			}
+		})
+	}
 }

@@ -40,7 +40,7 @@ func TestHandlerImportAds(t *testing.T) {
 			{Title: "bike", PriceCents: 5000, PhotoURL: "https://example.com/bike.jpg"},
 			{Title: "scooter", PriceCents: 8000, PhotoURL: "https://example.com/scooter.jpg"},
 		}}
-		resp := postJSON(t, srv.URL+"/ads/import", body, "user-42")
+		resp := postJSON(t, srv.URL+"/ads/import", body, testUserID)
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusCreated, resp.StatusCode)
@@ -49,7 +49,7 @@ func TestHandlerImportAds(t *testing.T) {
 		require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
 		assert.Equal(t, []int64{10, 11}, got.IDs)
 		assert.Equal(t, usecase.ImportAdsRequest{
-			OwnerID: "user-42",
+			OwnerID: testUserID,
 			Ads: []usecase.ImportedAd{
 				{Title: "bike", PriceCents: 5000, PhotoURL: "https://example.com/bike.jpg"},
 				{Title: "scooter", PriceCents: 8000, PhotoURL: "https://example.com/scooter.jpg"},
