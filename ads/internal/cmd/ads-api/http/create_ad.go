@@ -8,10 +8,38 @@ import (
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
 )
 
+// adContent is what a user provides to publish an ad, whatever the version of the API it was sent to.
+type adContent struct {
+	Title      string
+	PriceCents int64
+	PhotoURL   string
+}
+
+// adBody is the JSON representation of an ad to publish, in a given version of the API.
+type adBody interface {
+	content() adContent
+}
+
+// createAdBody is the v1 representation, with a price in cents.
 type createAdBody struct {
 	Title      string `json:"title"`
 	PriceCents int64  `json:"price_cents"`
 	PhotoURL   string `json:"photo_url"`
+}
+
+func (b createAdBody) content() adContent {
+	return adContent{Title: b.Title, PriceCents: b.PriceCents, PhotoURL: b.PhotoURL}
+}
+
+// createAdBodyV2 is the v2 representation, with a price in euros.
+type createAdBodyV2 struct {
+	Title    string `json:"title"`
+	Price    price  `json:"price"`
+	PhotoURL string `json:"photo_url"`
+}
+
+func (b createAdBodyV2) content() adContent {
+	return adContent{Title: b.Title, PriceCents: int64(b.Price), PhotoURL: b.PhotoURL}
 }
 
 type createAdResponse struct {
@@ -20,18 +48,29 @@ type createAdResponse struct {
 
 // handlerCreateAd serves POST /ads.
 func handlerCreateAd(createAd usecase.CreateAdFunc) http.HandlerFunc {
+	return createAdHandler[createAdBody](createAd)
+}
+
+// handlerCreateAdV2 serves POST /v2/ads.
+func handlerCreateAdV2(createAd usecase.CreateAdFunc) http.HandlerFunc {
+	return createAdHandler[createAdBodyV2](createAd)
+}
+
+func createAdHandler[B adBody](createAd usecase.CreateAdFunc) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
-		var body createAdBody
+		var body B
 		if err := decodeBody(r, &body); err != nil {
 			rw.WriteHeader(http.StatusBadRequest)
 			return
 		}
 
+		ad := body.content()
+
 		adID, err := createAd(r.Context(), usecase.CreateAdRequest{
-			Title:      body.Title,
-			PriceCents: body.PriceCents,
-			PhotoURL:   body.PhotoURL,
-			OwnerID:    middleware.UserIDFromHeader(r),
+			Title:      ad.Title,
+			PriceCents: ad.PriceCents,
+			PhotoURL:   ad.PhotoURL,
+			OwnerID:    middleware.UserIDFromRequest(r),
 		})
 		if err != nil {
 			rw.WriteHeader(http.StatusInternalServerError)

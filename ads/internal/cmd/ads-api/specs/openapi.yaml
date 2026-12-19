@@ -2,8 +2,12 @@ openapi: "3.0.3"
 
 info:
   title: Ads API
-  description: Classified ads — list, read, and create ads.
-  version: "1.0.0"
+  description: |
+    Classified ads — list, read, create, and delete ads.
+
+    Prices are in euros in v2 (`/v2/ads`, field `price`) and in cents in v1 (`/ads`, field `price_cents`).
+    v1 is deprecated: it only remains for the clients that have not moved to v2 yet.
+  version: "2.0.0"
 
 servers:
   - url: http://localhost:8080
@@ -23,6 +27,7 @@ paths:
     get:
       summary: List ads
       operationId: listAds
+      deprecated: true
       tags: [ads]
       parameters:
         - name: title
@@ -66,6 +71,7 @@ paths:
     post:
       summary: Create an ad
       operationId: createAd
+      deprecated: true
       tags: [ads]
       security:
         - userID: []
@@ -93,6 +99,7 @@ paths:
     get:
       summary: Get an ad by ID
       operationId: getAd
+      deprecated: true
       tags: [ads]
       parameters:
         - name: adID
@@ -120,6 +127,133 @@ paths:
       summary: Delete an ad
       description: Only the user who published the ad can delete it.
       operationId: deleteAd
+      deprecated: true
+      tags: [ads]
+      security:
+        - userID: []
+      parameters:
+        - name: adID
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        "204":
+          description: Ad deleted.
+        "400":
+          description: adID is not a valid integer.
+        "401":
+          description: Missing Authorization header.
+        "403":
+          description: The ad was published by another user.
+        "404":
+          description: No ad exists with this ID.
+        "500":
+          description: Unexpected server error.
+
+  /v2/ads:
+    get:
+      summary: List ads
+      operationId: listAdsV2
+      tags: [ads]
+      parameters:
+        - name: title
+          in: query
+          description: Case-insensitive substring match on the ad title.
+          schema:
+            type: string
+          example: bike
+        - name: user_id
+          in: query
+          description: Filter ads belonging to this owner.
+          schema:
+            type: string
+          example: "00000000-0000-0000-0000-000000000001"
+        - name: min_price
+          in: query
+          description: Inclusive lower bound on the price (in euros, at most two decimals). 0 means no lower bound.
+          schema:
+            type: number
+            minimum: 0
+            multipleOf: 0.01
+          example: 50.00
+        - name: max_price
+          in: query
+          description: Inclusive upper bound on the price (in euros, at most two decimals). 0 means no upper bound.
+          schema:
+            type: number
+            minimum: 0
+            multipleOf: 0.01
+          example: 500.00
+      responses:
+        "200":
+          description: List of matching ads (may be empty).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListAdsResponseV2"
+        "400":
+          description: Invalid query parameter (e.g. non-numeric price).
+
+    post:
+      summary: Create an ad
+      operationId: createAdV2
+      tags: [ads]
+      security:
+        - userID: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdBodyV2"
+      responses:
+        "201":
+          description: Ad created. The body contains the generated identifier.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateAdResponse"
+        "400":
+          description: Malformed or unknown request body field.
+        "401":
+          description: Missing Authorization header.
+        "500":
+          description: Unexpected server error.
+
+  /v2/ads/{adID}:
+    get:
+      summary: Get an ad by ID
+      operationId: getAdV2
+      tags: [ads]
+      parameters:
+        - name: adID
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        "200":
+          description: The requested ad.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdV2Details"
+        "400":
+          description: adID is not a valid integer.
+        "404":
+          description: No ad exists with this ID.
+        "500":
+          description: Unexpected server error.
+
+    delete:
+      summary: Delete an ad
+      description: Only the user who published the ad can delete it.
+      operationId: deleteAdV2
       tags: [ads]
       security:
         - userID: []
@@ -186,6 +320,11 @@ components:
         - $ref: "#/components/schemas/Ad"
         - $ref: "#/components/schemas/Username"
 
+    AdV2Details:
+      allOf:
+        - $ref: "#/components/schemas/AdV2"
+        - $ref: "#/components/schemas/Username"
+
     Username:
       type: object
       required: [username]
@@ -230,3 +369,55 @@ components:
           format: int64
           description: Generated identifier of the new ad.
           example: 42
+
+    AdV2:
+      type: object
+      required: [id, title, price, photo_url, user_id, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        title:
+          type: string
+          example: mountain bike
+        price:
+          type: number
+          multipleOf: 0.01
+          description: Price in euros, with at most two decimals.
+          example: 150.00
+        photo_url:
+          type: string
+          example: https://example.com/bike.jpg
+        user_id:
+          type: string
+          example: "00000000-0000-0000-0000-000000000001"
+        created_at:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:00:00Z"
+
+    ListAdsResponseV2:
+      type: object
+      required: [ads]
+      properties:
+        ads:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdV2"
+
+    CreateAdBodyV2:
+      type: object
+      required: [title, price, photo_url]
+      properties:
+        title:
+          type: string
+          example: mountain bike
+        price:
+          type: number
+          multipleOf: 0.01
+          description: Price in euros, with at most two decimals.
+          example: 150.00
+        photo_url:
+          type: string
+          example: https://example.com/bike.jpg

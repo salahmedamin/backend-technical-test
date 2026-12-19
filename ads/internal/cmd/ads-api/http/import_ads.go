@@ -9,17 +9,29 @@ import (
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
 )
 
-type importAdsBody struct {
-	Ads []createAdBody `json:"ads"`
+type importBody[B adBody] struct {
+	Ads []B `json:"ads"`
 }
+
+type importAdsBody = importBody[createAdBody]
 
 type importAdsResponse struct {
 	IDs []int64 `json:"ids"`
 }
 
+// handlerImportAds serves POST /ads/import.
 func handlerImportAds(createAd usecase.CreateAdFunc) http.HandlerFunc {
+	return importAdsHandler[createAdBody](createAd)
+}
+
+// handlerImportAdsV2 serves POST /v2/ads/import.
+func handlerImportAdsV2(createAd usecase.CreateAdFunc) http.HandlerFunc {
+	return importAdsHandler[createAdBodyV2](createAd)
+}
+
+func importAdsHandler[B adBody](createAd usecase.CreateAdFunc) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
-		var body importAdsBody
+		var body importBody[B]
 		if err := decodeBody(r, &body); err != nil {
 			rw.WriteHeader(http.StatusBadRequest)
 			return
@@ -29,10 +41,12 @@ func handlerImportAds(createAd usecase.CreateAdFunc) http.HandlerFunc {
 		ids := make([]int64, 0, len(body.Ads))
 
 		for _, item := range body.Ads {
+			ad := item.content()
+
 			adID, err := createAd(r.Context(), usecase.CreateAdRequest{
-				Title:      item.Title,
-				PriceCents: item.PriceCents,
-				PhotoURL:   item.PhotoURL,
+				Title:      ad.Title,
+				PriceCents: ad.PriceCents,
+				PhotoURL:   ad.PhotoURL,
 				OwnerID:    ownerID,
 			})
 			if err != nil {

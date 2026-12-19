@@ -19,11 +19,19 @@ type Usecases struct {
 func NewRouter(usecases Usecases) http.Handler {
 	mux := http.NewServeMux()
 
+	// v1 exposes prices in cents. It is deprecated, and kept for the released apps until they have moved to v2.
 	mux.Handle("GET /ads", handlerListAds(usecases.ListAds))
 	mux.Handle("GET /ads/{adID}", handlerGetAd(usecases.GetAd))
 	mux.Handle("POST /ads", middleware.RequireAuth(handlerCreateAd(usecases.CreateAd)))
 	mux.Handle("DELETE /ads/{adID}", middleware.RequireAuth(handlerDeleteAd(usecases.DeleteAd)))
 	mux.Handle("POST /ads/import", middleware.RequireAuth(handlerImportAds(usecases.CreateAd)))
+
+	// v2 exposes prices in euros. Both versions share the same usecases.
+	mux.Handle("GET /v2/ads", handlerListAdsV2(usecases.ListAds))
+	mux.Handle("GET /v2/ads/{adID}", handlerGetAdV2(usecases.GetAd))
+	mux.Handle("POST /v2/ads", middleware.RequireAuth(handlerCreateAdV2(usecases.CreateAd)))
+	mux.Handle("DELETE /v2/ads/{adID}", middleware.RequireAuth(handlerDeleteAd(usecases.DeleteAd)))
+	mux.Handle("POST /v2/ads/import", middleware.RequireAuth(handlerImportAdsV2(usecases.CreateAd)))
 
 	mux.HandleFunc("GET /health", func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)

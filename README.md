@@ -35,37 +35,48 @@ There are 2 entities in this sample:
 
 ## API
 
-| Method | Path          | Auth | Description                                                                       |
-|--------|---------------|------|-----------------------------------------------------------------------------------|
-| `POST` | `/ads`        | yes | Create an ad                                                                      |
-| `GET` | `/ads/{id}`   | no | Get a single ad                                                                   |
-| `DELETE` | `/ads/{id}` | yes | Delete an ad (only by the user who published it)                               |
-| `GET` | `/ads`        | no | List ads (filterable by `title`, `user_id`, `min_price_cents`, `max_price_cents`) |
-| `POST` | `/ads/import` | yes | Bulk ad import                                                                    |
+| Method   | Path              | Auth | Description                                                           |
+|----------|-------------------|------|-----------------------------------------------------------------------|
+| `POST`   | `/v2/ads`         | yes  | Create an ad                                                          |
+| `GET`    | `/v2/ads/{id}`    | no   | Get a single ad                                                       |
+| `DELETE` | `/v2/ads/{id}`    | yes  | Delete an ad (only by the user who published it)                      |
+| `GET`    | `/v2/ads`         | no   | List ads (filterable by `title`, `user_id`, `min_price`, `max_price`) |
+| `POST`   | `/v2/ads/import`  | yes  | Bulk ad import                                                        |
+
+### Versions
+
+| Version       | Routes    | Price                           | Filters                              |
+|---------------|-----------|---------------------------------|--------------------------------------|
+| v2            | `/v2/ads` | `"price": 19.99`, in euros      | `min_price`, `max_price`             |
+| v1 deprecated | `/ads`    | `"price_cents": 1999`, in cents | `min_price_cents`, `max_price_cents` |
+
+Stakeholders asked for `price_cents` to become a decimal `price`. Renaming it in place would have broken every released mobile app, so the rename comes with a new version, and v1 can be removed once its traffic is gone.
+
+Both versions offer the same features and share the same business rules. Only the HTTP layer knows about euros: prices are stored and handled in cents, and converted without going through a float, so no cent is ever lost. An amount with more than two decimals is rejected with a 400.
 
 ```bash
 # Health check
 curl -s -v http://localhost:8080/health
 
 # List ads (with optional filters)
-curl -s 'http://localhost:8080/ads?title=bike&min_price_cents=1000'
+curl -s 'http://localhost:8080/v2/ads?title=bike&min_price=10'
 
 # Get a single ad
-curl -s http://localhost:8080/ads/1
+curl -s http://localhost:8080/v2/ads/1
 
 # Create an ad (requires Authorization header)
-curl -s -X POST http://localhost:8080/ads \
+curl -s -X POST http://localhost:8080/v2/ads \
   -H 'Authorization: 00000000-0000-0000-0000-000000000001' \
   -H 'Content-Type: application/json' \
-  -d '{"title":"Mountain bike","price_cents":12000,"photo_url":"https://example.com/photos/bike.jpg"}'
+  -d '{"title":"Mountain bike","price":120.00,"photo_url":"https://example.com/photos/bike.jpg"}'
 ```
 
 ### Username
 
-`GET /ads/{id}` returns the nickname of the user who published the ad in `username`, read from the user service.
+`GET /v2/ads/{id}` and `GET /ads/{id}` return the nickname of the user who published the ad in `username`, read from the user service.
 
 ```json
-{"id": 1, "title": "Leather sofa #1", "price_cents": 25000, "user_id": "00000000-0000-0000-0000-000000000002", "username": "bob", ...}
+{"id": 1, "title": "Leather sofa #1", "price": 250.00, "user_id": "00000000-0000-0000-0000-000000000002", "username": "bob", ...}
 ```
 
 The nickname is extra information, so the ad is still returned when the user service fails, is slower than `IDENTITY_TIMEOUT` (500ms by default), or does not know the user: `username` is then `null`, and the failure is logged.
