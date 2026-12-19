@@ -179,6 +179,35 @@ func TestCreateAd(t *testing.T) {
 	})
 }
 
+func TestDeleteAd(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("deletes the ad", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		mock.ExpectExec("DELETE FROM ads").WithArgs(int64(42)).WillReturnResult(sqlmock.NewResult(0, 1))
+
+		require.NoError(t, dao.DeleteAd(ctx, 42))
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("returns ErrNotFound when no row is deleted", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		mock.ExpectExec("DELETE FROM ads").WithArgs(int64(99)).WillReturnResult(sqlmock.NewResult(0, 0))
+
+		assert.ErrorIs(t, dao.DeleteAd(ctx, 99), adsdao.ErrNotFound)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("returns error on query failure", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		boom := errors.New("db down")
+		mock.ExpectExec("DELETE FROM ads").WithArgs(int64(1)).WillReturnError(boom)
+
+		assert.ErrorIs(t, dao.DeleteAd(ctx, 1), boom)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
 func TestTransaction(t *testing.T) {
 	ctx := context.Background()
 	req := adsdao.CreateAdRequest{
