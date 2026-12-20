@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -15,6 +16,10 @@ type Config struct {
 	IdentityURL string
 	// IdentityTimeout bounds every call to the identity service.
 	IdentityTimeout time.Duration
+	// UserCacheSize is the maximum number of users whose nickname is kept in memory.
+	UserCacheSize int
+	// UserCacheTTL is how long a nickname is kept in memory before the identity service is asked again.
+	UserCacheTTL time.Duration
 }
 
 // Load reads the configuration from the environment.
@@ -23,7 +28,9 @@ func Load() Config {
 		HTTPAddr:        text("HTTP_ADDR", ":8080"),
 		DatabaseURL:     text("DATABASE_URL", "postgres://ads:ads@localhost:5432/ads?sslmode=disable"),
 		IdentityURL:     text("IDENTITY_URL", "http://localhost:8081"),
-		IdentityTimeout: duration("IDENTITY_TIMEOUT", 2*time.Second),
+		IdentityTimeout: duration("IDENTITY_TIMEOUT", 500*time.Millisecond),
+		UserCacheSize:   integer("USER_CACHE_SIZE", 1000),
+		UserCacheTTL:    duration("USER_CACHE_TTL", 5*time.Minute),
 	}
 }
 
@@ -38,6 +45,15 @@ func text(name, fallback string) string {
 func duration(name string, fallback time.Duration) time.Duration {
 	value, err := time.ParseDuration(os.Getenv(name))
 	if err != nil {
+		return fallback
+	}
+
+	return value
+}
+
+func integer(name string, fallback int) int {
+	value, err := strconv.Atoi(os.Getenv(name))
+	if err != nil || value < 1 {
 		return fallback
 	}
 

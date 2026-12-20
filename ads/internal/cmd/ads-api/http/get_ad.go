@@ -7,7 +7,6 @@ import (
 	"time"
 
 	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
-	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
 )
 
@@ -17,18 +16,29 @@ type getAdResponse struct {
 	PriceCents int64     `json:"price_cents"`
 	PhotoURL   string    `json:"photo_url"`
 	UserID     string    `json:"user_id"`
+	Username   *string   `json:"username"`
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-func adToGetAdResponse(a domain.Ad) getAdResponse {
+func adToGetAdResponse(a usecase.AdDetails) getAdResponse {
 	return getAdResponse{
 		ID:         int64(a.ID),
 		Title:      a.Title,
 		PriceCents: a.Price,
 		PhotoURL:   a.PhotoURL,
 		UserID:     a.UserID.String(),
+		Username:   username(a),
 		CreatedAt:  a.CreatedAt.UTC(),
 	}
+}
+
+// username returns the nickname of the owner, or nil, written as null, when it is unknown.
+func username(a usecase.AdDetails) *string {
+	if a.Username == "" {
+		return nil
+	}
+
+	return &a.Username
 }
 
 func handlerGetAd(getAd usecase.GetAdByIDFunc) http.HandlerFunc {
