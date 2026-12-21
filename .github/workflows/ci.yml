@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Format, vet and modules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files are not formatted, run gofmt -w on them:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Check go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ads
+          POSTGRES_PASSWORD: ads
+          POSTGRES_DB: ads
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U ads -d ads"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 20
+    env:
+      # Runs the integration tests too, which are skipped without it.
+      TEST_DATABASE_URL: postgres://ads:ads@localhost:5432/ads?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Apply migrations
+        env:
+          PGPASSWORD: ads
+        run: |
+          for migration in ads/internal/cmd/ads-api/dao/postgres/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -h localhost -U ads -d ads -v ON_ERROR_STOP=1 -q -f "$migration"
+          done
+
+      - name: Test
+        run: go test -race -count=1 ./...
